@@ -1,14 +1,11 @@
 const express = require('express');
-const AppManager = require('./AppManager');
-const { config } = require('./utils');
-
+const config = require('./config/settings');
+const { getDatabase } = require('./models/database');
+const createRoutes = require('./routes/apiRoutes');
 const app = express();
 app.use(express.json());
-
-const manager = new AppManager();
-manager.initDb();
-manager.setupRoutes(app);
-
-app.listen(config.port, () => {
-    console.log(`Frankenstein LMS rodando na porta ${config.port}...`);
-});
+const db = getDatabase();
+createRoutes(app, db);
+app.use((err, req, res, next) => res.status(err.status || 500).json({ error: err.publicMessage || 'Erro interno do servidor' }));
+if (require.main === module) app.listen(config.port, () => console.log(`LMS rodando na porta ${config.port}`));
+module.exports = app;

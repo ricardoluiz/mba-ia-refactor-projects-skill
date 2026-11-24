@@ -1,17 +1,19 @@
+import os
 import smtplib
 from datetime import datetime
 
 class NotificationService:
     def __init__(self):
         self.notifications = []
-        self.email_host = 'smtp.gmail.com'
-        self.email_port = 587
-        self.email_user = 'taskmanager@gmail.com'
-        self.email_password = 'senha123'
+        self.email_host = os.getenv('SMTP_HOST', 'smtp.gmail.com')
+        self.email_port = int(os.getenv('SMTP_PORT', '587'))
+        self.email_user = os.getenv('SMTP_USER')
+        self.email_password = os.getenv('SMTP_PASSWORD')
 
     def send_email(self, to, subject, body):
         try:
-
+            if not self.email_user or not self.email_password:
+                return False
             server = smtplib.SMTP(self.email_host, self.email_port)
             server.starttls()
             server.login(self.email_user, self.email_password)
