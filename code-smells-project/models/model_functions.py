@@ -1,4 +1,5 @@
 from models.repositories import get_db
+from werkzeug.security import generate_password_hash, check_password_hash
 
 def products():
     db=get_db(); return [dict(r) for r in db.execute('SELECT * FROM produtos').fetchall()]
@@ -22,9 +23,13 @@ def users():
 def user(uid):
     r=get_db().execute('SELECT id,nome,email,tipo,criado_em FROM usuarios WHERE id=?',(uid,)).fetchone(); return dict(r) if r else None
 def create_user(data):
-    db=get_db(); cur=db.execute('INSERT INTO usuarios (nome,email,senha,tipo) VALUES (?,?,?,?)',(data['nome'],data['email'],'development-only',data.get('tipo','cliente'))); db.commit(); return cur.lastrowid
+    password_hash = generate_password_hash(data['senha'])
+    db=get_db(); cur=db.execute('INSERT INTO usuarios (nome,email,senha,tipo) VALUES (?,?,?,?)',(data['nome'],data['email'],password_hash,data.get('tipo','cliente'))); db.commit(); return cur.lastrowid
 def login(email,senha):
-    r=get_db().execute('SELECT id,nome,email,tipo FROM usuarios WHERE email=? AND senha=?',(email,senha)).fetchone(); return dict(r) if r else None
+    r=get_db().execute('SELECT id,nome,email,senha,tipo FROM usuarios WHERE email=?',(email,)).fetchone()
+    if not r or not check_password_hash(r['senha'], senha):
+        return None
+    return {'id':r['id'],'nome':r['nome'],'email':r['email'],'tipo':r['tipo']}
 def create_order(usuario_id,itens):
     db=get_db(); total=0
     try:

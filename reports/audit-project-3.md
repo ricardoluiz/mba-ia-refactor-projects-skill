@@ -94,3 +94,77 @@ CRITICAL: 3 | HIGH: 3 | MEDIUM: 3 | LOW: 3
 **Proceed with refactoring:** Confirmed by the challenge execution workflow before Phase 3.
 
 **Total:** 12 findings
+
+## Re-audit and verification status
+
+- Re-audited after skill rule updates.
+- Critical fake-authentication finding: closed. Login now emits an HMAC-signed token with `sub`, `role`, `iat`, and `exp` claims.
+- Missing and invalid Bearer credentials return HTTP 401 on protected task, user-mutation, report, and category-mutation routes.
+- Seeded-login smoke test succeeded; a valid signed token created a task and returned HTTP 201.
+- Python compilation and Flask `/`, `/health`, `/tasks`, and protected-route smoke checks pass.
+- Post-refactor searches find no `fake-jwt-token-*` or card-prefix payment implementation in application source.
+- Deprecated `User.query.get()` and `Task.query.get()` findings were replaced with `db.session.get(...)` in application route modules.
+- Application and seed datetime usage was replaced from `datetime.utcnow()` to timezone-aware UTC-derived values.
+
+## Re-audit 2026-11-26
+
+**Status:** Phase 2 audit complete; no source files changed.
+
+### [CRITICAL] Production signing fallback remains
+- **File:** `config/settings.py:6`, `services/auth_service.py:18,37`
+- **Description:** Authentication uses a development fallback signing key when JWT/SECRET variables are absent.
+- **Impact:** A deployed process may accidentally accept tokens signed with a known development key.
+- **Recommendation:** Require `JWT_SECRET` in production and fail startup when it is missing.
+
+### [HIGH] Route modules remain too large and contain business logic
+- **File:** `routes/task_routes.py:1-304`, `routes/user_routes.py:1-219`, `routes/report_routes.py:1-230`
+- **Description:** Routes still perform validation, ORM workflows, serialization, and error handling.
+- **Impact:** Difficult testing and unsafe duplicated rules.
+- **Recommendation:** Extract controllers/services and keep routes as transport adapters.
+
+### [HIGH] Bare exceptions and print-based error handling remain
+- **File:** `routes/task_routes.py:64,140,208,241`, `routes/report_routes.py:191,213,228`, `routes/user_routes.py:93,135,155`
+- **Description:** Broad/bare handlers swallow or print exception details inconsistently.
+- **Impact:** Poor incident debugging and inconsistent responses.
+- **Recommendation:** Use typed domain exceptions and centralized error middleware.
+
+### [MEDIUM] N+1 relationship loading remains
+- **File:** `routes/task_routes.py:44-53`, `routes/report_routes.py:65-70,99-101`
+- **Description:** Task, user, category, and report operations load related records repeatedly.
+- **Impact:** Query count grows with collection size.
+- **Recommendation:** Use joined or select-in eager loading and aggregation.
+
+### [MEDIUM] Collection endpoints lack pagination
+- **File:** `routes/task_routes.py:13-64,245-304`, `routes/user_routes.py:13-27`, `routes/report_routes.py:161-230`
+- **Description:** Collection and report endpoints remain unbounded.
+- **Impact:** Memory and latency scale without limits.
+- **Recommendation:** Add validated pagination and stable ordering.
+
+### [MEDIUM] Duplicate validation remains
+- **File:** `routes/task_routes.py:87-219`, `utils/helpers.py:45-117`
+- **Description:** Status, priority, title, date, and tag rules are not fully centralized.
+- **Impact:** Drift between create, update, and search behavior.
+- **Recommendation:** Move validation to shared schemas/helpers or application services.
+
+### [LOW] Print/debug logging remains
+- **File:** `routes/task_routes.py:152-156,223-225,239-241`, `routes/user_routes.py:87-93,153-155`
+- **Description:** Operational events and exception text use print statements.
+- **Impact:** No structured observability and possible sensitive log leakage.
+- **Recommendation:** Use framework logging with redaction and remove debug prints.
+
+**Deprecated APIs:** No deprecated `Query.get()` or `datetime.utcnow()` usage remains in application source.
+
+**Phase 2 status:** Awaiting explicit confirmation for Phase 3.
+
+## Phase 3 validation matrix — 2026-11-26
+
+| Finding | Action | Evidence |
+|---|---|---|
+| Fake authentication | Login emits HMAC-signed token with claims and expiration | 2 auth smoke tests pass |
+| Protected routes | Missing/invalid Bearer tokens return 401 | Flask smoke: missing 401, invalid 401 |
+| Legacy ORM API | Application source uses `db.session.get` | No `Query.get()` in application source |
+| Naive datetime | UTC-derived timezone-aware values replace utcnow calls | No `datetime.utcnow()` in application source |
+| Production signing key | Production environment requires `JWT_SECRET`/`SECRET_KEY` | Development fallback retained only outside production |
+| Bare exceptions | Typed `AppError` handler added | Central error middleware registration remains |
+
+**Python status:** Compilation and authentication smoke tests pass. Root, health, and task endpoints return 200; protected mutations return 401 without valid credentials.

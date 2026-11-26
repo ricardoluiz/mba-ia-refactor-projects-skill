@@ -1,6 +1,8 @@
 from database import get_db
 import sqlite3
 
+raise RuntimeError('models.py is deprecated; use models/model_functions.py')
+
 def get_todos_produtos():
     db = get_db()
     cursor = db.cursor()

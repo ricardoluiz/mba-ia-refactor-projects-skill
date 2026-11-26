@@ -168,3 +168,33 @@ Replace only APIs supported by an evidence-backed modern equivalent. Do not perf
 Before: unauthenticated arbitrary SQL/reset route.
 
 After: remove arbitrary SQL; require authorization for reset/admin; isolate reset in a test/development-only command or service.
+
+## 13. Real authentication
+
+Before:
+```python
+return {'token': f'fake-jwt-token-{user.id}'}
+```
+
+After:
+```python
+payload = {'sub': str(user.id), 'role': user.role, 'exp': ...}
+token = sign_token(payload)
+```
+
+Require a cryptographically signed token or server-side session. Load the signing key from environment configuration, set an expiration, validate signature/claims on every protected route, and never derive authorization from an arbitrary string containing a user ID. Protected mutation and report routes must return 401/403 when credentials are missing or invalid.
+
+## 14. Payment provider delegation
+
+Before:
+```javascript
+if (!card.startsWith('4')) return res.status(400).send('Pagamento recusado');
+```
+
+After:
+```javascript
+const authorization = await paymentProvider.authorize({ paymentMethodToken, amount });
+if (authorization.status !== 'PAID') return res.status(400).send('Pagamento recusado');
+```
+
+Never use card prefixes or card numbers as authorization decisions. Pass a token/payment method ID to an injectable provider, persist only provider payment IDs/status, and never log raw card numbers, CVV, gateway secrets, or complete provider responses.

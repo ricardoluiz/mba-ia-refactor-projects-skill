@@ -2,8 +2,11 @@ from flask import Blueprint, request, jsonify
 from database import db
 from models.user import User
 from models.task import Task
-from datetime import datetime
-import hashlib, json, re
+from datetime import datetime, timezone
+import json, re
+
+from middlewares.auth_handler import require_auth
+from services.auth_service import create_access_token
 
 user_bp = Blueprint('users', __name__)
 
@@ -26,7 +29,7 @@ def get_users():
 
 @user_bp.route('/users/<int:user_id>', methods=['GET'])
 def get_user(user_id):
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
 
@@ -40,6 +43,7 @@ def get_user(user_id):
     return jsonify(data), 200
 
 @user_bp.route('/users', methods=['POST'])
+@require_auth
 def create_user():
     data = request.get_json()
 
@@ -90,8 +94,9 @@ def create_user():
         return jsonify({'error': 'Erro ao criar usuário'}), 500
 
 @user_bp.route('/users/<int:user_id>', methods=['PUT'])
+@require_auth
 def update_user(user_id):
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
 
@@ -132,8 +137,9 @@ def update_user(user_id):
         return jsonify({'error': 'Erro ao atualizar'}), 500
 
 @user_bp.route('/users/<int:user_id>', methods=['DELETE'])
+@require_auth
 def delete_user(user_id):
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
 
@@ -152,7 +158,7 @@ def delete_user(user_id):
 
 @user_bp.route('/users/<int:user_id>/tasks', methods=['GET'])
 def get_user_tasks(user_id):
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
 
@@ -169,7 +175,7 @@ def get_user_tasks(user_id):
         task_data['due_date'] = str(t.due_date) if t.due_date else None
 
         if t.due_date:
-            if t.due_date < datetime.utcnow():
+            if t.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                 if t.status != 'done' and t.status != 'cancelled':
                     task_data['overdue'] = True
                 else:
@@ -204,8 +210,10 @@ def login():
     if not user.active:
         return jsonify({'error': 'Usuário inativo'}), 403
 
+    access_token = create_access_token(user)
+
     return jsonify({
         'message': 'Login realizado com sucesso',
         'user': user.to_dict(),
-        'token': 'fake-jwt-token-' + str(user.id)
+        'token': access_token
     }), 200

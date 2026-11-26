@@ -3,8 +3,10 @@ from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
-from datetime import datetime
+from datetime import datetime, timezone
 import json, os, sys, time
+
+from middlewares.auth_handler import require_auth
 
 task_bp = Blueprint('tasks', __name__)
 
@@ -28,7 +30,7 @@ def get_tasks():
             task_data['tags'] = t.tags.split(',') if t.tags else []
 
             if t.due_date:
-                if t.due_date < datetime.utcnow():
+                if t.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                     if t.status != 'done' and t.status != 'cancelled':
                         task_data['overdue'] = True
                     else:
@@ -39,7 +41,7 @@ def get_tasks():
                 task_data['overdue'] = False
 
             if t.user_id:
-                user = User.query.get(t.user_id)
+                user = db.session.get(User, t.user_id)
                 if user:
                     task_data['user_name'] = user.name
                 else:
@@ -48,7 +50,7 @@ def get_tasks():
                 task_data['user_name'] = None
 
             if t.category_id:
-                cat = Category.query.get(t.category_id)
+                cat = db.session.get(Category, t.category_id)
                 if cat:
                     task_data['category_name'] = cat.name
                 else:
@@ -64,12 +66,12 @@ def get_tasks():
 
 @task_bp.route('/tasks/<int:task_id>', methods=['GET'])
 def get_task(task_id):
-    task = Task.query.get(task_id)
+    task = db.session.get(Task, task_id)
     if task:
         data = task.to_dict()
 
         if task.due_date:
-            if task.due_date < datetime.utcnow():
+            if task.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                 if task.status != 'done' and task.status != 'cancelled':
                     data['overdue'] = True
                 else:
@@ -83,6 +85,7 @@ def get_task(task_id):
         return jsonify({'error': 'Task não encontrada'}), 404
 
 @task_bp.route('/tasks', methods=['POST'])
+@require_auth
 def create_task():
     data = request.get_json()
 
@@ -114,12 +117,12 @@ def create_task():
         return jsonify({'error': 'Prioridade deve ser entre 1 e 5'}), 400
 
     if user_id:
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
         if not user:
             return jsonify({'error': 'Usuário não encontrado'}), 404
 
     if category_id:
-        cat = Category.query.get(category_id)
+        cat = db.session.get(Category, category_id)
         if not cat:
             return jsonify({'error': 'Categoria não encontrada'}), 404
 
@@ -154,8 +157,9 @@ def create_task():
         return jsonify({'error': 'Erro ao criar task'}), 500
 
 @task_bp.route('/tasks/<int:task_id>', methods=['PUT'])
+@require_auth
 def update_task(task_id):
-    task = Task.query.get(task_id)
+    task = db.session.get(Task, task_id)
     if not task:
         return jsonify({'error': 'Task não encontrada'}), 404
 
@@ -185,14 +189,14 @@ def update_task(task_id):
 
     if 'user_id' in data:
         if data['user_id']:
-            user = User.query.get(data['user_id'])
+            user = db.session.get(User, data['user_id'])
             if not user:
                 return jsonify({'error': 'Usuário não encontrado'}), 404
         task.user_id = data['user_id']
 
     if 'category_id' in data:
         if data['category_id']:
-            cat = Category.query.get(data['category_id'])
+            cat = db.session.get(Category, data['category_id'])
             if not cat:
                 return jsonify({'error': 'Categoria não encontrada'}), 404
         task.category_id = data['category_id']
@@ -212,7 +216,7 @@ def update_task(task_id):
         else:
             task.tags = data['tags']
 
-    task.updated_at = datetime.utcnow()
+    task.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     try:
         db.session.commit()
@@ -223,8 +227,9 @@ def update_task(task_id):
         return jsonify({'error': 'Erro ao atualizar'}), 500
 
 @task_bp.route('/tasks/<int:task_id>', methods=['DELETE'])
+@require_auth
 def delete_task(task_id):
-    task = Task.query.get(task_id)
+    task = db.session.get(Task, task_id)
     if not task:
         return jsonify({'error': 'Task não encontrada'}), 404
 
@@ -282,7 +287,7 @@ def task_stats():
     overdue_count = 0
     for t in all_tasks:
         if t.due_date:
-            if t.due_date < datetime.utcnow():
+            if t.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                 if t.status != 'done' and t.status != 'cancelled':
                     overdue_count = overdue_count + 1
 

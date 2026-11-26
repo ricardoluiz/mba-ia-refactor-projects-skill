@@ -8,5 +8,12 @@ module.exports = {
     report.push({course:course.title,revenue,students}); }
   res.json(report);
  } catch(err){next(err);} },
- async removeUser(db,req,res,next) { try { await dbx.run(db,'DELETE FROM users WHERE id=?',[req.params.id]); res.send('Usuário deletado'); } catch(err){next(err);} }
+ async removeUser(db,req,res,next) { try {
+  await dbx.run(db,'BEGIN');
+  await dbx.run(db,'DELETE FROM payments WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id=?)',[req.params.id]);
+  await dbx.run(db,'DELETE FROM enrollments WHERE user_id=?',[req.params.id]);
+  await dbx.run(db,'DELETE FROM users WHERE id=?',[req.params.id]);
+  await dbx.run(db,'COMMIT');
+  res.send('Usuário deletado');
+ } catch(err) { try { await dbx.run(db,'ROLLBACK'); } catch (_) {} next(err); } }
 };

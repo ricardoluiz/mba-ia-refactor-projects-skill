@@ -47,6 +47,9 @@ Only after confirmation:
 8. Create or update tests/smoke validation covering representative endpoints.
 9. Validate application boot and every original endpoint by starting the app and issuing HTTP requests, or by an equivalent test harness.
 10. Print the refactoring summary and validation checklist. If validation fails, fix root causes or state the blocker rather than falsely claiming success.
+11. Build a finding-to-change-to-evidence checklist for every report finding. Each finding must be verified in post-refactor source or explicitly recorded with a justified exclusion; never mark the refactor complete from architectural edits alone.
+12. Re-run text searches for `fake-jwt-token-*`, card-prefix decisions such as `startsWith('4')`, raw card logging, unsafe payment decisions, hardcoded secrets, SQL concatenation, and weak password hashing. Critical findings require passing tests or smoke validation.
+13. Stop with an explicit blocker when authentication or payment findings remain unresolved; do not claim success if these gates fail.
 
 ## Safety rules
 

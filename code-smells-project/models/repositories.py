@@ -1,5 +1,6 @@
 import sqlite3
 import os
+from werkzeug.security import generate_password_hash
 
 _db = None
 
@@ -25,7 +26,7 @@ def init_db(db):
             ('Notebook Gamer','Notebook potente para jogos',5999.99,10,'informatica'),('Mouse Wireless','Mouse sem fio ergonômico',89.90,50,'informatica'),('Teclado Mecânico','Teclado mecânico RGB',299.90,30,'informatica'),('Monitor 27\'\'','Monitor 27 polegadas 144hz',1899.90,15,'informatica'),('Cadeira Gamer','Cadeira ergonômica',1299.90,8,'moveis')])
     if db.execute('SELECT COUNT(*) FROM usuarios').fetchone()[0] == 0:
         db.executemany('INSERT INTO usuarios (nome,email,senha,tipo) VALUES (?,?,?,?)',[
-            ('Admin','admin@loja.com','development-only','admin'),('João Silva','joao@email.com','development-only','cliente')])
+            ('Admin','admin@loja.com',generate_password_hash('development-only'),'admin'),('João Silva','joao@email.com',generate_password_hash('development-only'),'cliente')])
     db.commit()
 
 class Repository:

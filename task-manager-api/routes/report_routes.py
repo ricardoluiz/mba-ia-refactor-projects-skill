@@ -3,13 +3,16 @@ from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from utils.helpers import format_date, calculate_percentage
 import json
+
+from middlewares.auth_handler import require_auth
 
 report_bp = Blueprint('reports', __name__)
 
 @report_bp.route('/reports/summary', methods=['GET'])
+@require_auth
 def summary_report():
 
     total_tasks = Task.query.count()
@@ -32,17 +35,17 @@ def summary_report():
     overdue_list = []
     for t in all_tasks:
         if t.due_date:
-            if t.due_date < datetime.utcnow():
+            if t.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                 if t.status != 'done' and t.status != 'cancelled':
                     overdue_count = overdue_count + 1
                     overdue_list.append({
                         'id': t.id,
                         'title': t.title,
                         'due_date': str(t.due_date),
-                        'days_overdue': (datetime.utcnow() - t.due_date).days
+                        'days_overdue': (datetime.now(timezone.utc).replace(tzinfo=None) - t.due_date).days
                     })
 
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    seven_days_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
     recent_tasks = Task.query.filter(Task.created_at >= seven_days_ago).count()
 
     recent_done = Task.query.filter(
@@ -68,7 +71,7 @@ def summary_report():
         })
 
     report = {
-        'generated_at': str(datetime.utcnow()),
+        'generated_at': str(datetime.now(timezone.utc).replace(tzinfo=None)),
         'overview': {
             'total_tasks': total_tasks,
             'total_users': total_users,
@@ -101,8 +104,9 @@ def summary_report():
     return jsonify(report), 200
 
 @report_bp.route('/reports/user/<int:user_id>', methods=['GET'])
+@require_auth
 def user_report(user_id):
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
 
@@ -130,7 +134,7 @@ def user_report(user_id):
             high_priority = high_priority + 1
 
         if t.due_date:
-            if t.due_date < datetime.utcnow():
+            if t.due_date < datetime.now(timezone.utc).replace(tzinfo=None):
                 if t.status != 'done' and t.status != 'cancelled':
                     overdue = overdue + 1
 
@@ -165,6 +169,7 @@ def get_categories():
     return jsonify(result), 200
 
 @report_bp.route('/categories', methods=['POST'])
+@require_auth
 def create_category():
     data = request.get_json()
     if not data:
@@ -188,8 +193,9 @@ def create_category():
         return jsonify({'error': 'Erro ao criar categoria'}), 500
 
 @report_bp.route('/categories/<int:cat_id>', methods=['PUT'])
+@require_auth
 def update_category(cat_id):
-    cat = Category.query.get(cat_id)
+    cat = db.session.get(Category, cat_id)
     if not cat:
         return jsonify({'error': 'Categoria não encontrada'}), 404
 
@@ -209,8 +215,9 @@ def update_category(cat_id):
         return jsonify({'error': 'Erro ao atualizar'}), 500
 
 @report_bp.route('/categories/<int:cat_id>', methods=['DELETE'])
+@require_auth
 def delete_category(cat_id):
-    cat = Category.query.get(cat_id)
+    cat = db.session.get(Category, cat_id)
     if not cat:
         return jsonify({'error': 'Categoria não encontrada'}), 404
 
