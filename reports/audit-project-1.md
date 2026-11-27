@@ -179,3 +179,15 @@ CRITICAL: 4 | HIGH: 3 | MEDIUM: 3 | LOW: 3
 | Health boot | Flask root, health, and products smoke checks pass | `/` 200, `/health` 200, `/produtos` 200 |
 
 **Node/Python status:** Python compilation and Flask smoke tests pass. Remaining legacy endpoints should receive follow-up validation in a dedicated test suite.
+
+## Re-audit 2026-11-27 — after playbook correction
+
+**Status:** A new source pass was run for the corrected refactor-arch skill; no Phase 3 source changes were made by this audit.
+
+- The active Flask project compiles successfully.
+- `models.py` remains disabled with an import-time guard, while active persistence is parameterized in repository/model functions.
+- The re-audit still finds fat controller/orchestration concerns and incomplete typed-error consistency as HIGH findings.
+- No deprecated Flask API was evidenced.
+- `pytest` is not installed in the host environment, so no dedicated pytest suite was available.
+
+**Result:** HIGH findings remain open until controller/service extraction and typed domain-error mapping are demonstrated with tests.

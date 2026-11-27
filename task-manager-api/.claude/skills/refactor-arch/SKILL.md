@@ -40,16 +40,22 @@ Only after confirmation:
 1. Create or normalize `config/`, `models/`, `controllers/`, `views/routes/` (or framework-native routes), `middlewares/`, and one clear entry point. Preserve public API contracts.
 2. Extract hardcoded secrets and environment-dependent settings to environment variables with safe development defaults only where appropriate.
 3. Move data access to models/repositories. Move business workflow to controllers/services invoked by controllers. Keep HTTP/framework objects out of models.
+   - Route modules are transport adapters: define decorators/URL mappings and call a controller or service. Do not parse bodies/query parameters, run ORM queries, serialize domain objects, apply business decisions, or catch exceptions in route callbacks.
+   - Split fat route callbacks by responsibility: controller performs request adaptation and maps use-case results, service owns orchestration/business rules, repository/model owns persistence.
 4. Move route definitions to views/routes. Centralize error handling and remove duplicated catch blocks.
+   - Bare `except:` and broad `except Exception` handlers are prohibited around route/use-case code. Catch only known infrastructure or framework exceptions at the repository boundary, translate them to typed domain/application exceptions, and raise rather than return HTTP responses or print internals.
+   - The centralized middleware must handle typed classes for validation, not-found, conflict, authorization, and unexpected/internal failures. Never expose exception text or card/auth data in API responses or logs.
 5. Parameterize database operations, hash passwords securely, remove fake authorization, and eliminate mutable global application state unless it is a documented cache.
-6. Preserve original routes, methods, response data where practical, and seed behavior.
-7. Update dependencies only when necessary; do not perform framework major upgrades blindly.
-8. Create or update tests/smoke validation covering representative endpoints.
-9. Validate application boot and every original endpoint by starting the app and issuing HTTP requests, or by an equivalent test harness.
-10. Print the refactoring summary and validation checklist. If validation fails, fix root causes or state the blocker rather than falsely claiming success.
-11. Build a finding-to-change-to-evidence checklist for every report finding. Each finding must be verified in post-refactor source or explicitly recorded with a justified exclusion; never mark the refactor complete from architectural edits alone.
-12. Re-run text searches for `fake-jwt-token-*`, card-prefix decisions such as `startsWith('4')`, raw card logging, unsafe payment decisions, hardcoded secrets, SQL concatenation, and weak password hashing. Critical findings require passing tests or smoke validation.
-13. Stop with an explicit blocker when authentication or payment findings remain unresolved; do not claim success if these gates fail.
+
+### Phase 3 completion gate
+
+Phase 3 is not complete while any report finding remains open, especially any finding classified CRITICAL or HIGH. Required exit checks:
+
+- No fat route callback remains: re-read every route module and confirm it has no validation, ORM calls, serialization loops, or business workflow.
+- No bare or broad exception handling remains in route/controller/service code. Repeated catch blocks must be replaced by typed exceptions plus centralized middleware.
+- Re-run all report findings; update the finding-to-change evidence. CRITICAL and HIGH findings must be resolved, with source evidence and passing tests; justified exclusions are forbidden for unresolved CRITICAL/HIGH security or architecture findings.
+- Search the application source for `except:`, `except Exception`, route-level DB access, direct request/response objects outside controllers, and print-based error handling.
+- If this gate fails, continue Phase 3 or stop as explicitly blocked; never claim completion or print a clean audit while CRITICAL/HIGH remains.
 
 ## Safety rules
 

@@ -168,3 +168,29 @@ CRITICAL: 3 | HIGH: 3 | MEDIUM: 3 | LOW: 3
 | Bare exceptions | Typed `AppError` handler added | Central error middleware registration remains |
 
 **Python status:** Compilation and authentication smoke tests pass. Root, health, and task endpoints return 200; protected mutations return 401 without valid credentials.
+
+## Re-audit 2026-11-27 — after playbook correction
+
+**Status:** Phase 2 re-audit complete; no Phase 3 source changes were made by this audit.
+
+### [HIGH] Route modules remain fat — OPEN
+- **File:** `routes/task_routes.py:1-304`, `routes/user_routes.py:1-219`, `routes/report_routes.py:1-230`
+- **Description:** The Task Manager routes still contain request parsing, validation, SQLAlchemy queries, serialization, transaction/rollback handling, and repeated catch blocks. The existence of an empty `controllers/` directory and a small central error handler does not satisfy controller/service extraction.
+- **Impact:** Coupling and duplicate business rules remain; the previous validation matrix was insufficient because it did not prove the route responsibilities were removed.
+- **Recommendation:** Extract each use case to controller/service/repository layers. Routes must only map methods/paths and pass data to controllers. Repositories own ORM operations; services own validation/workflows; controllers adapt HTTP data.
+- **Gate:** Do not close this finding until `routes/task_routes.py` no longer contains `request`, `db.session`, `Task.query`, serialization loops, or `try/except` code.
+
+### [HIGH] Bare/broad exceptions remain — OPEN
+- **File:** `routes/task_routes.py:64,140,154,208,225,241`, `routes/report_routes.py:191,213,228`, `routes/user_routes.py:91,135,155`
+- **Description:** Bare and broad exception handlers remain in route modules and some service code.
+- **Impact:** Domain, validation, and infrastructure failures remain inconsistent and operational exceptions are printed or swallowed.
+- **Recommendation:** Define typed validation/not-found/conflict/application errors, catch only known infrastructure exceptions at repository boundaries, and map all typed errors in centralized middleware.
+- **Gate:** No `except:` or `except Exception` in route/controller/service code may remain.
+
+- Python compilation passes and the authentication smoke test passes 2 tests.
+- No `Query.get()` or `datetime.utcnow()` usage was found.
+- The project is not complete under the strengthened Phase 3 gate: CRITICAL production signing fallback and HIGH route/exception findings remain open pending source and test evidence.
+
+**Deprecated APIs:** No deprecated `Query.get()` or `datetime.utcnow()` usage remains in application source.
+
+**Phase 2 status:** Re-audited and awaiting a Phase 3 rerun that closes the CRITICAL/HIGH gates.

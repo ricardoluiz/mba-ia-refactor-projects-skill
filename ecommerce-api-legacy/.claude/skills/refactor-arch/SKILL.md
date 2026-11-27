@@ -51,6 +51,16 @@ Only after confirmation:
 12. Re-run text searches for `fake-jwt-token-*`, card-prefix decisions such as `startsWith('4')`, raw card logging, unsafe payment decisions, hardcoded secrets, SQL concatenation, and weak password hashing. Critical findings require passing tests or smoke validation.
 13. Stop with an explicit blocker when authentication or payment findings remain unresolved; do not claim success if these gates fail.
 
+### Phase 3 completion gate
+
+Phase 3 is not complete while any report finding remains open, especially CRITICAL or HIGH findings.
+
+- Route modules are transport adapters only: no request validation, ORM queries, serialization loops, business workflow, duplicated catches, or direct transaction management.
+- Fat callbacks are split into route -> controller -> service -> repository/model. HTTP objects stay out of services and models.
+- Bare `catch {}`-style fallbacks and broad `catch (error)` blocks are prohibited in route/controller/service code. Catch known infrastructure exceptions at boundaries, roll back/compensate when required, translate to typed domain exceptions, and let centralized middleware map the response.
+- Re-run every report finding and require source evidence plus passing tests for every CRITICAL/HIGH finding. Do not mark a HIGH finding complete solely because files moved or imports changed.
+- Search application source for empty/broad catch blocks, route-level DB access, raw card handling, debug logging, and direct HTTP error handling. Continue refactoring or stop with an explicit blocker if this gate fails.
+
 ## Safety rules
 
 - Never reset, expose, or mutate production databases.

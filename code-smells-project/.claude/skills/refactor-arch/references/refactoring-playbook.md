@@ -198,3 +198,53 @@ if (authorization.status !== 'PAID') return res.status(400).send('Pagamento recu
 ```
 
 Never use card prefixes or card numbers as authorization decisions. Pass a token/payment method ID to an injectable provider, persist only provider payment IDs/status, and never log raw card numbers, CVV, gateway secrets, or complete provider responses.
+
+## 15. Fat route to controller/service
+
+Before:
+```javascript
+router.post('/checkout', async (req, res) => {
+  const data = req.body;
+  db.run('INSERT ...', [data.value]);
+  return res.json({ ok: true });
+});
+```
+
+After:
+```javascript
+// route: transport only
+router.post('/checkout', checkoutController.checkout);
+
+// controller: HTTP adaptation only
+async checkout(req, res, next) {
+  try { res.json(await checkoutService.checkout(req.body)); }
+  catch (error) { next(error); }
+}
+
+// service: validation and business workflow
+async checkout(payload) { /* validate, orchestrate, call repository */ }
+```
+
+Route/controller callbacks must not execute SQL directly, serialize domain collections, implement business decisions, or catch unknown errors. Put persistence in repositories/models and orchestration in services.
+
+## 16. Typed errors and centralized handling
+
+Before:
+```javascript
+try { await db.run(sql); }
+catch (error) { res.status(500).json({ error: error.message }); }
+```
+
+After:
+```javascript
+class ValidationError extends Error { status = 400; }
+class NotFoundError extends Error { status = 404; }
+
+app.use((error, req, res, next) => {
+  res.status(error.status || 500).json({
+    error: error.publicMessage || 'Erro interno'
+  });
+});
+```
+
+At infrastructure boundaries catch only known database/provider errors, roll back or compensate, then translate them to typed domain errors. Do not expose raw exception text or broad-catch directly in route responses. Python and JavaScript implementations follow the same responsibility and translation rules.

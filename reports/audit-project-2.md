@@ -172,3 +172,14 @@ CRITICAL: 4 | HIGH: 3 | MEDIUM: 3 | LOW: 3
 | Mock provider | Explicit test payment IDs replace card-prefix-like mock behavior | Approved/denied tokens use exact scenario map |
 
 **JavaScript status:** JavaScript syntax, provider tests, and HTTP smoke validation passed in Node; all ecommerce endpoints respond as expected.
+
+## Re-audit 2026-11-27 — after playbook correction
+
+**Status:** A new source pass was run for the corrected refactor-arch skill; no Phase 3 source changes were made by this audit.
+
+- The unauthenticated destructive user-deletion route remains a CRITICAL finding.
+- Checkout and report controllers remain HIGH for combining validation, SQL, transactions, provider orchestration, and HTTP responses.
+- `AppManager.js` is disabled and raw-card/card-prefix payment decisions were not found in active source, but the active architecture still has not met the controller/service/repository extraction gate.
+- The host has no `node`/`npm` executable, so JavaScript/provider tests and HTTP smoke execution remain blocked.
+
+**Result:** CRITICAL/HIGH findings remain open; the JavaScript validation gate is blocked by missing Node tooling.

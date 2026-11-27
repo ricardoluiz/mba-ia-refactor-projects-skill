@@ -198,3 +198,83 @@ if (authorization.status !== 'PAID') return res.status(400).send('Pagamento recu
 ```
 
 Never use card prefixes or card numbers as authorization decisions. Pass a token/payment method ID to an injectable provider, persist only provider payment IDs/status, and never log raw card numbers, CVV, gateway secrets, or complete provider responses.
+
+## 15. Fat route to controller/service
+
+Before:
+```python
+@task_bp.route('/tasks', methods=['POST'])
+def create_task():
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'Dados inválidos'}), 400
+    task = Task(title=data['title'])
+    db.session.add(task)
+    try:
+        db.session.commit()
+    except:
+        db.session.rollback()
+        return jsonify({'error': 'Erro interno'}), 500
+    return jsonify(task.to_dict()), 201
+```
+
+After:
+```python
+# routes/task_routes.py — transport only
+@task_bp.route('/tasks', methods=['POST'])
+@require_auth
+def create_task():
+    return task_controller.create(request.get_json(silent=True))
+
+# controllers/task_controller.py — HTTP adaptation only
+class TaskController:
+    def create(self, payload):
+        task = self.service.create(payload)
+        return jsonify(task.to_dict()), 201
+
+# services/task_service.py — validation and use-case workflow
+class TaskService:
+    def create(self, payload):
+        if not payload:
+            raise ValidationError('Dados inválidos')
+        if len(payload.get('title', '')) < 3:
+            raise ValidationError('Título muito curto')
+        return self.repository.create(payload)
+```
+
+Route modules must not contain ORM calls, loops for serialization, domain decisions, transaction management, or `try/except` blocks. Controllers should not own persistence. Repositories/models own database operations and services own the business workflow.
+
+## 16. Typed exceptions and centralized handling
+
+Before:
+```python
+try:
+    db.session.commit()
+except:
+    db.session.rollback()
+    return {'error': 'Erro interno'}, 500
+```
+
+After:
+```python
+# services/errors.py
+class AppError(Exception):
+    status = 400
+    code = 'application_error'
+
+class ValidationError(AppError):
+    status = 400
+
+class NotFoundError(AppError):
+    status = 404
+
+class ConflictError(AppError):
+    status = 409
+
+# centralized middleware
+@app.errorhandler(AppError)
+def handle_app_error(error):
+    return jsonify({'error': error.message, 'code': error.code}), error.status
+```
+
+Repository/infrastructure code may catch only specific exceptions (for example, SQLAlchemy integrity/statement errors), roll back, and translate them to a typed domain exception. Route, controller, and service code must not catch unknown exceptions or return framework error payloads directly. The generic 500 handler logs a safe diagnostic identifier/message and never returns secrets or raw exception text.
